@@ -180,10 +180,17 @@ function pdGrid(d,W,H){
   const y0=Math.round(H*.15), y1=Math.round(H*.9);
   const colB=[]; for (let x=0;x<W;x++){ let n=0,m=0; for (let y=y0;y<y1;y+=3){ m++; if (brown(x,y)) n++; } colB.push(n/m); }
   const runs=(arr,th,minLen)=>{ const out=[]; let s=-1; arr.forEach((v,i)=>{ if (v>=th&&s<0) s=i; if ((v<th||i===arr.length-1)&&s>=0){ if (i-s>=minLen) out.push([s,i-1]); s=-1; } }); return out; };
-  let cg=runs(colB,.5,Math.max(3,W*.01));
   // 列：すきまとすきまの間で、幅がアイコンくらい（W*.13〜.18）のもの
-  let cols=[]; for (let k=0;k+1<cg.length;k++){ const a=cg[k][1]+1, b=cg[k+1][0]-1, w=b-a+1; if (w>W*.12 && w<W*.2) cols.push([a,b]); }
+  const colsOf=cb=>{ const cg=runs(cb,.5,Math.max(3,W*.01)), out=[]; for (let k=0;k+1<cg.length;k++){ const a=cg[k][1]+1, b=cg[k+1][0]-1, w=b-a+1; if (w>W*.12 && w<W*.2) out.push([a,b]); } return out; };
+  let cols=colsOf(colB);
+  // マスが1〜2行しかない画面（絞り込みで少ないとき）は、下の床も茶色なので列のすきまが見えない → 横長の帯ごとに探し、列がいちばん多く見つかる帯を使う
+  if (cols.length<4){ const bh=Math.round(W*.15);
+    for (let ya=y0; ya+bh<=y1; ya+=Math.round(W*.05)){ const cb=[]; for (let x=0;x<W;x++){ let n=0,m=0; for (let y=ya;y<ya+bh;y+=3){ m++; if (brown(x,y)) n++; } cb.push(n/m); } const c=colsOf(cb); if (c.length>cols.length) cols=c; } }
   if (cols.length<4) return null;
+  // new・鍵の飾りなどで左右どちらかのふちが欠けて細く見つかった列は、ほかの列の幅にそろえる（隣の列との間隔で、どちらのふちが正しいか決める）
+  { const ws=cols.map(([a,b])=>b-a+1).sort((p,q)=>p-q), mw=ws[ws.length>>1];
+    const ok=cols.map(([a,b])=>b-a+1>=mw*.92), ps=[]; for (let k=1;k<cols.length;k++) if (ok[k]&&ok[k-1]) ps.push(cols[k][0]-cols[k-1][0]); ps.sort((p,q)=>p-q); const pt=ps.length ? ps[ps.length>>1] : mw*1.13;
+    cols=cols.map(([a,b],k)=>{ if (ok[k]) return [a,b]; const n=cols.findIndex((_,j)=>ok[j]); const ea=n<0 ? a : cols[n][0]+(k-n)*pt; return Math.abs(a-ea)<=Math.abs(b-mw+1-ea) ? [a,a+mw-1] : [b-mw+1,b]; }); }
   const xa=cols[0][0], xb=cols[cols.length-1][1];
   const rowB=[]; for (let y=0;y<H;y++){ let n=0,m=0; for (let x=xa;x<=xb;x+=2){ m++; if (brown(x,y)) n++; } rowB.push(n/m); }
   const rg=runs(rowB,.55,Math.max(3,W*.008));
@@ -310,7 +317,7 @@ async function ppLine(pp,img,box){ const pad=box.h*.5, x0=Math.max(0,box.x-pad),
   return {t:ch.map(q=>q.c).join(''), low:ch.filter(q=>q.p<.7).map(q=>q.c).join('')}; }
 
 // ---- ポコダン画像加工（試作） ----
-const APP_VER='28';
+const APP_VER='29';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PFX='poco_';
