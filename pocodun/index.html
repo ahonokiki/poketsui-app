@@ -317,7 +317,7 @@ async function ppLine(pp,img,box){ const pad=box.h*.5, x0=Math.max(0,box.x-pad),
   return {t:ch.map(q=>q.c).join(''), low:ch.filter(q=>q.p<.7).map(q=>q.c).join('')}; }
 
 // ---- ポコダン画像加工（試作） ----
-const APP_VER='29';
+const APP_VER='30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PFX='poco_';
@@ -430,7 +430,7 @@ async function readShot(img,si){
     const keep=new Set(has.slice(best[0],best[1]+1)); for (let i=cells.length-1;i>=0;i--) if (!keep.has(cells[i].ri)) cells.splice(i,1); }
   // 鍵マークが1つでもあれば「鍵キャラのスクショ」、なければ「ラッキーのスクショ」（運アップ用モンスターを並べた画面）
   if (!cells.some(c=>c.lock)){
-    const got=cells.filter(c=>c.filled).map(c=>({canvas:cellImg(img,c,H), fp:pdFP2(img,c.x0,c.a,c.w,c.h), cnt:0, si}));
+    const got=cells.filter(c=>c.filled).map(c=>({canvas:cellImg(img,c,H), fp:pdFP2(img,c.x0,c.a,c.w,c.h), cnt:0, si, ri:c.ri, ci:G.cols.findIndex(q=>q[0]===c.x0)}));
     // 強化素材の一覧は、同じ素材を1マスにまとめて、アイコンの下に「x225」のように数を出す → その数を読む
     const pp=got.length ? await timeLimit(ppInit(),90000) : null; let withCnt=0;
     if (pp){ const fc=cells.filter(c=>c.filled); for (let k=0;k<fc.length;k++){ const c=fc[k]; try{ for (const o of [.35,.3,.4]){ const r=await timeLimit(ppLine(pp,img,{x:c.x0+c.w*.12, y:c.b+G.pitch*o, w:c.w*.76, h:G.pitch*.16}),8000);
@@ -445,6 +445,18 @@ async function readShot(img,si){
     const kinds=[]; for (const x of got) if (!kinds.some(k=>pdDist(k,x.fp)<30)) kinds.push(x.fp);
     if (got.length && (withCnt>=got.length*.3 || kinds.length<=10 || kinds.length<=got.length*.5)){
       // 2枚以上のスクショで、同じ種類・同じ「x数」が出てきたら、重なって写った同じマスなので1回だけ数える
+      // 少しずらして撮った2枚（前のスクショと行が重なる）は、重なった行を数えない。行どうしの並びがちょうど1か所だけ合うときだけ（同じ行がくり返す一覧で、まちがって消さない）
+      { const rowsOf=L=>{ const m=new Map(); for (const x of L){ if (!m.has(x.ri)) m.set(x.ri,[]); m.get(x.ri).push(x); } return [...m.keys()].sort((p,q)=>p-q).map(k=>m.get(k)); };
+        const rowEq=(r1,r2)=>r1.every(x=>{ const y=r2.find(z=>z.ci===x.ci); return y && pdDist(x.fp,y.fp)<48 && (!x.cnt||!y.cnt||x.cnt===y.cnt); });
+        const NR=rowsOf(got), drop=new Set();
+        for (const s0 of new Set(lucky.map(l=>l.si))){ const OR=rowsOf(lucky.filter(l=>l.si===s0)), full=Math.max(...NR.concat(OR).map(r=>r.length)), fits=[];
+          for (let o=-(NR.length-1); o<=OR.length-1; o++){ const pr=[]; for (let j=0;j<NR.length;j++) if (j+o>=0 && j+o<OR.length) pr.push(j);
+            // 端の行は一部しか写らない・数の表示がかぶることがあるので、全部そろった行どうしだけで比べる
+            const cmp=pr.filter(j=>NR[j].length===full && OR[j+o].length===full); if (!cmp.length || !cmp.every(j=>rowEq(NR[j],OR[j+o]))) continue;
+            const r0=NR[cmp[0]]; if (cmp.length<2 && !r0.some(x=>pdDist(x.fp,r0[0].fp)>=30)) continue; // 1行だけ・全部同じ絵の行は決め手にならない
+            fits.push(pr.map(j=>[j,j+o])); }
+          if (fits.length===1) for (const [j,k] of fits[0]) for (const x of NR[j]) if (OR[k].some(z=>z.ci===x.ci)) drop.add(x); }
+        if (drop.size) for (let i=got.length-1;i>=0;i--) if (drop.has(got[i])) got.splice(i,1); }
       for (const x of got){ if (x.cnt && lucky.some(l=>l.si!==x.si && l.cnt===x.cnt && pdDist(l.fp,x.fp)<30)) continue; lucky.push(x); } }
     else toast(`${si+1}枚目：鍵マークが見つかりませんでした。鍵がはっきり出ている瞬間に撮り直してください`);
     return; }
