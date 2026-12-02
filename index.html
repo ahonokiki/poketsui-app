@@ -440,7 +440,7 @@
 
 <script src="ocr/tesseract.min.js"></script>
 <script>
-const APP_VER='90'; // 変えたら上げる（古いページを読み直すための目印）
+const APP_VER='91'; // 変えたら上げる（古いページを読み直すための目印）
 const PFX='promo_'; // この端末に保存するときの名前の頭（ピグパは pigpa_）
 document.getElementById('verLabel').textContent='v'+APP_VER;
 const S = 1254;
@@ -2022,9 +2022,10 @@ function puffy(parts,k,edge,col='#f82da1'){
   each(ctx,(g,t)=>{ g.strokeStyle='#fff'; g.lineWidth=OUT; g.strokeText(t,0,0); });
   ctx.restore();
   // 重ねる用の下書きは、字のまわりだけの大きさで作る（画像全体の大きさで作ると、12個のときにとても遅い）
-  const mm=document.createElement('canvas').getContext('2d'); let bx0=S,by0=S,bx1=0,by1=0;
+  const CW=ctx.canvas.width, CH=ctx.canvas.height; // 7個以上で画像が縦長（CH>S）になるので、高さは S ではなく画像の高さで切る
+  const mm=document.createElement('canvas').getContext('2d'); let bx0=CW,by0=CH,bx1=0,by1=0;
   parts.forEach(q=>{ mm.font=q.f; const m=mm.measureText(q.t), w=m.width*(q.sx||1); bx0=Math.min(bx0,q.x); bx1=Math.max(bx1,q.x+w); by0=Math.min(by0,q.y-(m.actualBoundingBoxAscent||parseFloat(q.f.match(/(\d+(?:\.\d+)?)px/)?.[1]||100))); by1=Math.max(by1,q.y+(m.actualBoundingBoxDescent||0)); });
-  const M=Math.ceil(FAT+60*k+8), ox=Math.floor(Math.max(0,bx0-M)), oy=Math.floor(Math.max(0,by0-M)), cw=Math.max(1,Math.min(S,Math.ceil(bx1+M))-ox), chh=Math.max(1,Math.min(S,Math.ceil(by1+M))-oy);
+  const M=Math.ceil(FAT+60*k+8), ox=Math.floor(Math.max(0,bx0-M)), oy=Math.floor(Math.max(0,by0-M)), cw=Math.max(1,Math.min(CW,Math.ceil(bx1+M))-ox), chh=Math.max(1,Math.min(CH,Math.ceil(by1+M))-oy);
   const c=document.createElement('canvas'); c.width=cw; c.height=chh; const g=c.getContext('2d'); g.translate(-ox,-oy);
   each(g,(g,t)=>{ g.fillStyle=g.strokeStyle=col; g.lineWidth=FAT; g.fillText(t,0,0); g.strokeText(t,0,0); });
   g.globalCompositeOperation='source-atop';
@@ -2047,7 +2048,7 @@ function drawCount(num,right,base,h,edge){
 function neon(x,y,w,h,r,edge,k){
   const EI=EDGE_IN*k, EC=EDGE_CORE*k, o1=EI/2, o2=EI+EC/2, OUTER=EI+EC;
   // 光るフチの下書きは、枠のまわりだけの大きさで作る（画像全体の大きさで作ると、12個のときにとても遅い）
-  const M=Math.ceil(OUTER+80*k+8), ox=Math.floor(Math.max(0,x-M)), oy=Math.floor(Math.max(0,y-M)), cw=Math.max(1,Math.min(S,Math.ceil(x+w+M))-ox), chh=Math.max(1,Math.min(S,Math.ceil(y+h+M))-oy);
+  const M=Math.ceil(OUTER+80*k+8), ox=Math.floor(Math.max(0,x-M)), oy=Math.floor(Math.max(0,y-M)), cw=Math.max(1,Math.min(ctx.canvas.width,Math.ceil(x+w+M))-ox), chh=Math.max(1,Math.min(ctx.canvas.height,Math.ceil(y+h+M))-oy); // 縦長の画像でも下の段のフチを切らない
   const c=document.createElement('canvas'); c.width=cw; c.height=chh; const g=c.getContext('2d'); g.translate(-ox,-oy);
   g.strokeStyle=edge; g.shadowColor=edge; g.lineWidth=EC; g.shadowBlur=24*k;
   for (let n=0;n<3;n++){ g.beginPath(); g.roundRect(x-o2,y-o2,w+o2*2,h+o2*2,r+o2); g.stroke(); }
